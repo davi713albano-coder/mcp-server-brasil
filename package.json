@@ -1,0 +1,31 @@
+{
+  "name": "mcp-server-brasil",
+  "version": "1.0.0",
+  "description": "Servidor MCP com ferramentas brasileiras: consulta de CNPJ, CEP e cotação de moedas",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch"
+  },
+  "keywords": [
+    "mcp",
+    "brasil",
+    "cnpj",
+    "cep",
+    "dolar",
+    "cotacao",
+    "receitaws",
+    "viacep"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/node": "^22.0.0"
+  }
+}
