@@ -1,99 +1,70 @@
 # mcp-server-brasil
 
-Servidor MCP com ferramentas brasileiras: CNPJ, CEP e cotação de moedas.
+[![npm version](https://img.shields.io/npm/v/mcp-server-brasil.svg)](https://www.npmjs.com/package/mcp-server-brasil)
+[![license](https://img.shields.io/github/license/davi713albano-coder/mcp-server-brasil)](./LICENSE)
+[![node](https://img.shields.io/node/v/mcp-server-brasil.svg)](https://nodejs.org/)
+[![MCP](https://img.shields.io/badge/MCP-1.0.4-blue)](https://modelcontextprotocol.io)
+
+Brazilian data APIs as MCP tools. Look up CNPJ, CEP, and live exchange rates (USD/BRL, EUR/BRL) from inside any MCP-compatible client -- Claude Desktop, Cursor, Windsurf, and more.
+
+No API keys required. All sources are free and public (ReceitaWS, ViaCEP, AwesomeAPI).
 
 ---
 
-## Por que eu fiz isso?
+## Features
 
-Cansado de ficar catando API brasileira na mão. Sério, toda vez que eu precisava consultar CNPJ num projeto freelancer, perdia uns 30 min configurando o fetch, tratando as respostas da ReceitaWS, lidando com o rate limit que ela tem... aí quando pensava que tava tudo certo, o CNPJ tinha ponto e vírgula e a API devolvia erro. 
+| Tool | Source | What it returns |
+|---|---|---|
+| `consulta_cnpj` | ReceitaWS | Company name, trade name, status, capital, address, partners |
+| `consulta_cep` | ViaCEP | Street, neighborhood, city, state, IBGE code, area code |
+| `cotacao_dolar` | AwesomeAPI | Bid/ask, high/low, daily variation for USD and EUR |
 
-Então decidi montar um server MCP que faça isso tudo de uma vez, sem eu precisar lembrar que a ReceitaWS limita a 5 requests por minuto e dá timeout de graça.
-
-O claude desktop agora resolve isso chamando uma ferramenta simples.
-
----
-
-## O que ele faz
-
-Basicamente é um MCP server que expõe essas 3 ferramentas:
-
-### `consulta_cnpj`
-
-Consulta CNPJ e devolve:
-
-- Razão social, nome fantasia, situação cadastral
-- Capital social, atividade principal
-- Endereço completo
-- Sócios e suas qualificações
-
-```json
-{
-  "cnpj": "00.000.000/0001-91"
-}
-```
-
-### `consulta_cep`
-
-Busca endereço pelo CEP. Aceita com ou sem hífen, porque ninguém quer lembrar se põe ou não.
-
-```json
-{
-  "cep": "01001-000"
-}
-```
-
-### `cotacao_dolar`
-
-Devolve cotação atual do dólar e do euro em relação ao real. Sem parâmetros, é só chamar.
+- In-memory cache on every tool -- avoids duplicate requests and respects ReceitaWS rate limits
+- Input normalization -- CNPJ/CEP work with or without punctuation
+- Built-in validation -- rejects malformed CNPJ/CEP before hitting the network
+- Rate-limit guard -- auto-throttles requests to ReceitaWS (2 s minimum interval)
+- Zero config, zero API keys
 
 ---
 
-## Instalação
+## Quick Start
 
-Você precisa do Node 18+.
+Requirements: Node 18+
 
 ```bash
-git clone https://github.com/seu-usuario/mcp-server-brasil.git
+git clone https://github.com/davi713albano-coder/mcp-server-brasil.git
 cd mcp-server-brasil
 npm install
 npm run build
 ```
 
-Pronto.
+The server runs over stdio and is meant to be launched by an MCP client -- not manually.
 
 ---
 
-## Usando com Claude Desktop
+## MCP Integration
 
-Edite o `claude_desktop_config.json`:
+### Claude Desktop
 
-**macOS:**
-```
-~/Library/Application Support/Claude/claude_desktop_config.json
-```
+Edit `claude_desktop_config.json`:
 
-**Windows:**
-```
-%APPDATA%/Claude/claude_desktop_config.json
-```
-
-Exemplo de config:
+| OS | Path |
+|---|---|
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
 
 ```json
 {
   "mcpServers": {
     "brasil": {
       "command": "node",
-      "args": [
-        "/caminho/completo/ate/mcp-server-brasil/dist/index.js"
-      ]
+      "args": ["/absolute/path/to/mcp-server-brasil/dist/index.js"]
     }
   }
 }
 ```
 
-Pode ser via `npx` também, se publicar no npm:
+Or via npx (once published to npm):
 
 ```json
 {
@@ -106,11 +77,50 @@ Pode ser via `npx` também, se publicar no npm:
 }
 ```
 
+Restart Claude Desktop after editing.
+
+### Cursor
+
+Add to `.cursor/mcp.json` in your project or global config:
+
+```json
+{
+  "mcpServers": {
+    "brasil": {
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-server-brasil/dist/index.js"]
+    }
+  }
+}
+```
+
+### Windsurf / Other MCP Clients
+
+Any client that supports the MCP stdio transport can launch the server the same way. Point the `command` at `node` and the first `arg` at `dist/index.js`.
+
 ---
 
-## Exemplos de retorno
+## API Reference
 
-**CNPJ:**
+### `consulta_cnpj`
+
+Looks up a Brazilian company by its CNPJ registration number.
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `cnpj` | string | Yes | 14-digit CNPJ, with or without punctuation |
+
+**Example request:**
+
+```json
+{
+  "cnpj": "00.000.000/0001-91"
+}
+```
+
+**Example response:**
 
 ```json
 {
@@ -118,38 +128,67 @@ Pode ser via `npx` também, se publicar no npm:
   "razao_social": "EMPRESA EXEMPLO LTDA",
   "nome_fantasia": "EXEMPLO",
   "situacao": "ATIVA",
-  "capital_social": "R$ 1.000.000,00",
-  "atividade_principal": "Comércio de Exemplo",
+  "data_abertura": "01/01/2000",
+  "natureza_juridica": "Ltda",
+  "capital_social": "1000000.00",
+  "atividade_principal": "Comercio de Exemplo",
   "endereco": {
     "logradouro": "Rua Exemplo",
     "numero": "123",
-    "cidade": "São Paulo",
+    "complemento": "Sala 4",
+    "bairro": "Centro",
+    "cidade": "Sao Paulo",
     "estado": "SP",
     "cep": "01000-000"
   },
+  "telefone": "(11) 0000-0000",
+  "email": "contato@exemplo.com",
   "sociedades": [
-    { "nome": "João Silva", "qualificacao": "Sócio-Administrador" }
-  ]
+    { "nome": "Joao Silva", "qualificacao": "Socio-Administrador" }
+  ],
+  "ultima_atualizacao": "01/01/2024"
 }
 ```
 
-**CEP:**
+### `consulta_cep`
+
+Looks up a Brazilian postal code (CEP) and returns the associated address.
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `cep` | string | Yes | 8-digit CEP, with or without hyphen |
+
+**Example request:**
+
+```json
+{
+  "cep": "01001-000"
+}
+```
+
+**Example response:**
 
 ```json
 {
   "cep": "01001-000",
-  "logradouro": "Praça da Sé",
-  "complemento": "lado ímpar",
-  "bairro": "Sé",
-  "cidade": "São Paulo",
-  "estado": "São Paulo",
+  "logradouro": "Praca da Se",
+  "complemento": "lado impar",
+  "bairro": "Se",
+  "cidade": "Sao Paulo",
+  "estado": "Sao Paulo",
   "uf": "SP",
   "ibge": "3550308",
   "ddd": "11"
 }
 ```
 
-**Cotação:**
+### `cotacao_dolar`
+
+Returns the latest USD/BRL and EUR/BRL exchange rates. No parameters required.
+
+**Example response:**
 
 ```json
 {
@@ -176,24 +215,54 @@ Pode ser via `npx` também, se publicar no npm:
 
 ---
 
+## Configuration
+
+No environment variables or API keys are needed. The server uses free public APIs:
+
+| Tool | Upstream API | Rate limit |
+|---|---|---|
+| `consulta_cnpj` | [ReceitaWS](https://receitaws.com.br/) | 3 requests / min (free tier). The server auto-throttles to 2 s between calls and caches results in memory. |
+| `consulta_cep` | [ViaCEP](https://viacep.com.br/) | Generous; results are cached in memory |
+| `cotacao_dolar` | [AwesomeAPI](https://docs.awesomeapi.com.br/) | 20 requests / min (free); results are not cached (live rates) |
+
+---
+
+## Development
+
+```bash
+# install dependencies
+npm install
+
+# build TypeScript
+npm run build
+
+# watch mode
+npm run dev
+```
+
+---
+
 ## Roadmap
 
-- Cache in-memory pra evitar rate limit da ReceitaWS
-- Consulta de CPF (com token apropriado, talvez)
-- Consulta de placas de veículo via API
-- Docker pra facilitar deploy
-- Testes unitários (quando der tempo)
+- [ ] CPF lookup (with proper authentication)
+- [ ] Vehicle plate lookup (SINESP API)
+- [ ] Docker image for easy deployment
+- [ ] Unit tests
+- [ ] TTL-based cache eviction
+- [ ] npm publish for `npx` support
 
 ---
 
-## Quem fez
+## Contributing
 
-Feito por mim, mais ou menos no desespero de não querer copiar 'n paste a mesma função de consulta de CNPJ pela 15ª vez.
+PRs are welcome. To add a new API tool:
 
-Se quiser adicionar uma API nova, manda um PR que eu reviso rapidinho.
+1. Create `src/your-tool.ts` with `valida` and `consultar` exports
+2. Register it in `src/index.ts` inside the `TOOLS` array and the `switch` handler
+3. Open a PR with a clear description of the tool and its upstream API
 
 ---
 
-## Licença
+## License
 
-MIT. Use à vontade, só não cobre por ele e fale que fez sozinho :P
+[MIT](./LICENSE)
